@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<title>PPKR-Style Signal Terminal</title>
+<style>
+  :root {
+    --bg: #07100c;
+    --panel: #0d1a14;
+    --panel2: #12231c;
+    --border: #1d382c;
+    --text: #e6f4ee;
+    --muted: #7fa092;
+    --green: #00e676;
+    --red: #ff5252;
+    --amber: #ffb300;
+    --accent: #1de9b6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding-bottom: 72px;
+    min-height: 100vh;
+  }
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 14px;
+    background: rgba(13,26,20,0.96);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand { font-size: 14px; font-weight: 800; color: var(--accent); letter-spacing: 0.6px; }
+  .badge {
+    font-size: 10px; font-weight: 700; padding: 4px 8px;
+    border-radius: 999px; border: 1px solid var(--border);
+    background: var(--panel2); color: var(--muted);
+  }
+  .badge.live { color: var(--green); border-color: rgba(0,230,118,0.4); }
+  .badge.err { color: var(--red); border-color: rgba(255,82,82,0.4); }
+  .page { display: none; padding: 12px; max-width: 960px; margin: 0 auto; }
+  .page.active { display: block; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    background: var(--panel2); color: var(--text);
+    border: 1px solid var(--border);
+    padding: 6px 11px; border-radius: 8px;
+    font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .btn.active { background: rgba(29,233,182,0.16); color: var(--accent); border-color: var(--accent); }
+  .pos { color: var(--green); }
+  .neg { color: var(--red); }
+  .market-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 11px 8px; border-bottom: 1px solid rgba(29,56,44,0.5);
+    cursor: pointer;
+  }
+  .market-item:last-child { border-bottom: none; }
+  .market-item:hover { background: rgba(29,233,182,0.05); }
+  .sym { font-weight: 700; font-size: 14px; }
+  .sub { font-size: 11px; color: var(--muted); }
+  .chg-pill {
+    font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 6px;
+    min-width: 68px; text-align: right; font-variant-numeric: tabular-nums;
+  }
+  .chg-pill.pos { background: rgba(0,230,118,0.12); }
+  .chg-pill.neg { background: rgba(255,82,82,0.12); }
+  .chart-wrap {
+    position: relative; width: 100%; height: 340px;
+    background: #050b08; border: 1px solid var(--border);
+    border-radius: 10px; overflow: hidden; margin-top: 8px;
+  }
+  canvas { width: 100%; height: 100%; display: block; }
+  .ohlc { font-size: 11px; color: var(--muted); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 5px 4px; border-bottom: 1px solid rgba(29,56,44,0.45); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-size: 11px; }
+  .sig-card {
+    border: 1px solid var(--border); background: var(--panel2);
+    border-radius: 10px; padding: 10px; margin-bottom: 8px; cursor: pointer;
+  }
+  .sig-tag {
+    font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 5px;
+    letter-spacing: 0.4px;
+  }
+  .sig-tag.LONG { background: rgba(0,230,118,0.16); color: var(--green); }
+  .sig-tag.SHORT { background: rgba(255,82,82,0.16); color: var(--red); }
+  .input {
+    width: 100%; background: var(--panel2); color: var(--text);
+    border: 1px solid var(--border); padding: 8px 10px; border-radius: 8px;
+    font-size: 13px; margin-bottom: 8px; outline: none;
+  }
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
+    height: 60px; background: rgba(13,26,20,0.98);
+    border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(4, 1fr);
+  }
+  .nav-btn {
+    background: none; border: none; color: var(--muted);
+    font-size: 11px; font-weight: 600; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  }
+  .nav-btn.active { color: var(--accent); }
+  .nav-icon { font-size: 16px; }
+  .hidden { display: none !important; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">PRIME LIVE • SIGNAL TERMINAL</div>
+  <div id="statusBadge" class="badge">CONNECTING...</div>
+</div>
+
+<!-- 1. PUMP / DUMP PAGE -->
+<div id="page-scanner" class="page">
+  <div class="card">
+    <div class="row" style="margin-bottom: 8px;">
+      <strong>Pump / Dump Scanner (24h)</strong>
+      <button class="btn" onclick="loadMarkets()">Refresh</button>
+    </div>
+    <div id="scannerList">Loading markets...</div>
+  </div>
+</div>
+
+<!-- 2. POA PAGE -->
+<div id="page-poa" class="page">
+  <div class="card">
+    <div class="row" style="margin-bottom: 10px;">
+      <strong>POA — Active Signals</strong>
+      <button class="btn" onclick="loadPOA()">Scan Now</button>
+    </div>
+    <div id="poaList" class="sub">Scanning tracked pairs via server proxy...</div>
+  </div>
+</div>
+
+<!-- 3. MARKETS PAGE -->
+<div id="page-markets" class="page">
+  <div class="card">
+    <input id="marketSearch" class="input" placeholder="Search pair e.g. BTC, INIT, JASMY..." oninput="renderMarkets()" />
+    <div id="marketsList">Loading markets...</div>
+  </div>
+</div>
+
+<!-- 4. SETTINGS PAGE -->
+<div id="page-settings" class="page">
+  <div class="card">
+    <strong style="display:block; margin-bottom:10px;">Terminal Settings</strong>
+    <label class="sub">Default Timeframe</label>
+    <select id="defaultTf" class="input" onchange="state.interval=this.value">
+      <option value="1m">1m</option>
+      <option value="5m">5m</option>
+      <option value="15m" selected>15m</option>
+      <option value="1h">1h</option>
+      <option value="4h">4h</option>
+      <option value="1d">1d</option>
+    </select>
+    <label class="sub">Risk Per Trade (%) for 1R Calculator</label>
+    <input id="riskPct" type="number" class="input" value="1" step="0.25" />
+    <label class="sub">Account Balance (USDT)</label>
+    <input id="acctBal" type="number" class="input" value="500" step="10" />
+    <div class="sub" style="margin-top:8px;">
+      All prices, candles, taker volume deltas, and order book snapshots are fetched server-side from Binance public REST endpoints. No fake simulation data is used.
+    </div>
+  </div>
+</div>
+
+<!-- 5. MARKET DETAIL PAGE -->
+<div id="page-detail" class="page active">
+  <div class="card">
+    <div class="row">
+      <button class="btn" onclick="switchPage('markets')">← Back</button>
+      <div style="text-align:center;">
+        <div class="sym" id="detailSym">INIT/USDT</div>
+        <div class="sub" id="detailSigTag">SCANNING...</div>
+      </div>
+      <div style="text-align:right;">
+        <div class="sym" id="detailPrice">--</div>
+        <div class="sub" id="detailChg">--</div>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:10px;">
+      <div style="display:flex; gap:5px; flex-wrap:wrap;" id="detailSubTabs">
+        <button class="btn active" data-sub="candles">Candles</button>
+        <button class="btn" data-sub="footprint">Footprint</button>
+        <button class="btn" data-sub="liquidity">Liquidity</button>
+      </div>
+      <button class="btn active" id="sigToggleBtn" onclick="toggleSignal()">Signal: ON</button>
+    </div>
+
+    <div class="row" style="margin-top:8px; justify-content:flex-start; gap:5px;" id="tfButtons">
+      <button class="btn" data-tf="1m">1m</button>
+      <button class="btn" data-tf="3m">3m</button>
+      <button class="btn" data-tf="5m">5m</button>
+      <button class="btn active" data-tf="15m">15m</button>
+      <button class="btn" data-tf="1h">1h</button>
+      <button class="btn" data-tf="4h">4h</button>
+      <button class="btn" data-tf="1d">1d</button>
+    </div>
+
+    <!-- Candles Subview -->
+    <div id="sub-candles">
+      <div class="ohlc" id="ohlcBar">O: --  H: --  L: --  C: --  RSI: --</div>
+      <div class="chart-wrap">
+        <canvas id="chartCanvas"></canvas>
+      </div>
+      <div id="sigDetails" class="sub" style="margin-top:8px;"></div>
+    </div>
+
+    <!-- Footprint Subview -->
+    <div id="sub-footprint" class="hidden" style="margin-top:8px; overflow-x:auto;">
+      <table>
+        <thead><tr><th>Time</th><th>Close</th><th>Vol</th><th>Buy</th><th>Sell</th><th>Delta</th></tr></thead>
+        <tbody id="fpBody"></tbody>
+      </table>
+    </div>
+
+    <!-- Liquidity Subview -->
+    <div id="sub-liquidity" class="hidden" style="margin-top:8px;">
+      <div class="grid-2">
+        <div>
+          <div class="pos" style="font-size:12px; font-weight:700; margin-bottom:4px;">BIDS</div>
+          <table><thead><tr><th>Price</th><th>Qty</th><th>$</th></tr></thead><tbody id="bidsBody"></tbody></table>
+        </div>
+        <div>
+          <div class="neg" style="font-size:12px; font-weight:700; margin-bottom:4px;">ASKS</div>
+          <table><thead><tr><th>Price</th><th>Qty</th><th>$</th></tr></thead><tbody id="asksBody"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bottom Navigation -->
+<div class="bottom-nav">
+  <button class="nav-btn" data-page="scanner" onclick="switchPage('scanner')">
+    <span class="nav-icon">↗</span>Pump / Dump
+  </button>
+  <button class="nav-btn" data-page="poa" onclick="switchPage('poa')">
+    <span class="nav-icon">◎</span>POA
+  </button>
+  <button class="nav-btn active" data-page="markets" onclick="switchPage('markets')">
+    <span class="nav-icon">▮</span>Markets
+  </button>
+  <button class="nav-btn" data-page="settings" onclick="switchPage('settings')">
+    <span class="nav-icon">⚙</span>Settings
+  </button>
+</div>
+
+<script>
+let state = {
+  symbol: "INITUSDT",
+  interval: "15m",
+  markets: [],
+  signalOn: true,
+  detail: null
+};
+
+const statusBadge = document.getElementById("statusBadge");
+
+function fmt(p) {
+  if (p == null || !isFinite(p)) return "--";
+  if (p >= 1000) return p.toFixed(2);
+  if (p >= 1) return p.toFixed(4);
+  if (p >= 0.01) return p.toFixed(5);
+  return p.toFixed(7);
+}
+
+function setBadge(ok, text) {
+  statusBadge.textContent = text;
+  statusBadge.className = "badge " + (ok ? "live" : "err");
+}
+
+function switchPage(page) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.getElementById("page-" + page).classList.add("active");
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.page === page));
+  if (page === "markets" || page === "scanner") loadMarkets();
+  if (page === "poa") loadPOA();
+  if (page === "detail") loadDetail();
+}
+
+function openPair(sym) {
+  state.symbol = sym;
+  switchPage("detail");
+}
+
+function toggleSignal() {
+  state.signalOn = !state.signalOn;
+  const btn = document.getElementById("sigToggleBtn");
+  btn.textContent = "Signal: " + (state.signalOn ? "ON" : "OFF");
+  btn.classList.toggle("active", state.signalOn);
+  if (state.detail) drawChart(state.detail);
+}
+
+async function loadMarkets() {
+  try {
+    const res = await fetch("/api/markets");
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error);
+    state.markets = json.data;
+    setBadge(true, "PRIME LIVE");
+    renderMarkets();
+    renderScanner();
+  } catch (e) {
+    setBadge(false, "API ERROR");
+  }
+}
+
+function renderMarkets() {
+  const q = (document.getElementById("marketSearch").value || "").trim().toUpperCase();
+  const list = state.markets.filter(m => m.symbol.includes(q));
+  document.getElementById("marketsList").innerHTML = list.map(m => `
+    <div class="market-item" onclick="openPair('${m.symbol}')">
+      <div>
+        <div class="sym">${m.symbol.replace("USDT", "/USDT")}</div>
+        <div class="sub">Vol: $${(m.volume / 1e6).toFixed(2)}M</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="sym">${fmt(m.price)}</div>
+        <div class="chg-pill ${m.change >= 0 ? 'pos' : 'neg'}">${m.change >= 0 ? '+' : ''}${m.change.toFixed(2)}%</div>
+      </div>
+    </div>
+  `).join("") || `<div class="sub">No pairs found.</div>`;
+}
+
+function renderScanner() {
+  document.getElementById("scannerList").innerHTML = state.markets.map(m => `
+    <div class="market-item" onclick="openPair('${m.symbol}')">
+      <div>
+        <div class="sym">${m.symbol.replace("USDT", "/USDT")}</div>
+        <div class="sub">H: ${fmt(m.high)}  L: ${fmt(m.low)}</div>
+      </div>
+      <div class="chg-pill ${m.change >= 0 ? 'pos' : 'neg'}">${m.change >= 0 ? '+' : ''}${m.change.toFixed(2)}%</div>
+    </div>
+  `).join("");
+}
+
+async function loadPOA() {
+  const el = document.getElementById("poaList");
+  el.innerHTML = `<div class="sub">Scanning ${state.interval} signals...</div>`;
+  try {
+    const res = await fetch(`/api/poa?interval=${state.interval}`);
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error);
+    if (!json.signals.length) {
+      el.innerHTML = `<div class="sub">No fresh signals detected right now on ${state.interval}.</div>`;
+      return;
+    }
+    el.innerHTML = json.signals.map(s => `
+      <div class="sig-card" onclick="openPair('${s.symbol}')">
+        <div class="row">
+          <div class="sym">${s.symbol.replace("USDT", "/USDT")}</div>
+          <span class="sig-tag ${s.type}">${s.label}</span>
+        </div>
+        <div class="row" style="margin-top:6px; font-size:12px;">
+          <span>Entry: <strong>${fmt(s.entry)}</strong></span>
+          <span class="neg">1R SL: ${fmt(s.sl)}</span>
+          <span class="pos">+1.35R: ${fmt(s.tp135)}</span>
+        </div>
+      </div>
+    `).join("");
+  } catch (e) {
+    el.innerHTML = `<div class="neg">Failed to scan: ${e.message}</div>`;
+  }
+}
+
+async function loadDetail() {
+  try {
+    const res = await fetch(`/api/detail?symbol=${state.symbol}&interval=${state.interval}`);
+    const d = await res.json();
+    if (!d.ok) throw new Error(d.error);
+    state.detail = d;
+    setBadge(true, "PRIME LIVE");
+
+    document.getElementById("detailSym").textContent = d.symbol.replace("USDT", "/USDT");
+    document.getElementById("detailPrice").textContent = fmt(d.price);
+    const chgEl = document.getElementById("detailChg");
+    chgEl.textContent = `${d.change >= 0 ? "+" : ""}${d.change.toFixed(2)}%`;
+    chgEl.className = "sub " + (d.change >= 0 ? "pos" : "neg");
+
+    const last = d.candles[d.candles.length - 1];
+    const rsi = d.rsi14[d.rsi14.length - 1];
+    document.getElementById("ohlcBar").textContent =
+      `O: ${fmt(last.o)}  H: ${fmt(last.h)}  L: ${fmt(last.l)}  C: ${fmt(last.c)}  RSI: ${rsi ? rsi.toFixed(1) : '--'}`;
+
+    const tag = document.getElementById("detailSigTag");
+    const details = document.getElementById("sigDetails");
+    if (d.signal) {
+      const s = d.signal;
+      tag.innerHTML = `<span class="sig-tag ${s.type}">${s.label}</span>`;
+      const bal = parseFloat(document.getElementById("acctBal").value) || 500;
+      const pct = parseFloat(document.getElementById("riskPct").value) || 1;
+      const riskAmt = bal * (pct / 100);
+      const qty = Math.abs(s.entry - s.sl) > 0 ? riskAmt / Math.abs(s.entry - s.sl) : 0;
+      details.innerHTML = `PRIME ENTRY: <strong>${fmt(s.entry)}</strong> | 1R RISK: <span class="neg">${fmt(s.sl)}</span> | PEAK +1.35R: <span class="pos">${fmt(s.tp135)}</span> | Suggested Qty ($${riskAmt.toFixed(2)} risk): <strong>${qty.toFixed(4)}</strong>`;
+    } else {
+      tag.textContent = "NO FRESH SIGNAL";
+      details.textContent = "Waiting for valid EMA(9/21) + RSI(14) crossover setup.";
+    }
+
+    drawChart(d);
+    document.getElementById("fpBody").innerHTML = d.candles.slice(-20).reverse().map(c => {
+      const sell = Math.max(0, c.v - c.tbv);
+      const delta = c.tbv - sell;
+      return `<tr>
+        <td>${new Date(c.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
+        <td>${fmt(c.c)}</td>
+        <td>${c.v.toFixed(1)}</td>
+        <td class="pos">${c.tbv.toFixed(1)}</td>
+        <td class="neg">${sell.toFixed(1)}</td>
+        <td class="${delta >= 0 ? 'pos' : 'neg'}">${delta >= 0 ? '+' : ''}${delta.toFixed(1)}</td>
+      </tr>`;
+    }).join("");
+
+    document.getElementById("bidsBody").innerHTML = d.depth.bids.map(([p, q]) =>
+      `<tr><td class="pos">${fmt(+p)}</td><td>${(+q).toFixed(2)}</td><td>$${(+p * +q).toFixed(0)}</td></tr>`
+    ).join("");
+    document.getElementById("asksBody").innerHTML = d.depth.asks.map(([p, q]) =>
+      `<tr><td class="neg">${fmt(+p)}</td><td>${(+q).toFixed(2)}</td><td>$${(+p * +q).toFixed(0)}</td></tr>`
+    ).join("");
+  } catch (e) {
+    setBadge(false, "DISCONNECTED");
+  }
+}
+
+function drawChart(d) {
+  const canvas = document.getElementById("chartCanvas");
+  const ctx = canvas.getContext("2d");
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const W = rect.width, H = rect.height;
+  ctx.clearRect(0, 0, W, H);
+  const candles = d.candles.slice(-60);
+  const offset = d.candles.length - candles.length;
+  if (!candles.length) return;
+
+  const padL = 6, padR = 66, padT = 16, padB = 22;
+  const plotW = W - padL - padR;
+  const volH = (H - padT - padB) * 0.18;
+  const priceH = (H - padT - padB) - volH - 8;
+
+  let minP = Infinity, maxP = -Infinity, maxV = 0;
+  candles.forEach(c => {
+    minP = Math.min(minP, c.l);
+    maxP = Math.max(maxP, c.h);
+    maxV = Math.max(maxV, c.v);
+  });
+  const sig = d.signal;
+  if (state.signalOn && sig && sig.index >= offset) {
+    minP = Math.min(minP, sig.sl, sig.tp135);
+    maxP = Math.max(maxP, sig.sl, sig.tp135);
+  }
+  const pad = (maxP - minP) * 0.08 || maxP * 0.01;
+  minP -= pad; maxP += pad;
+  const yOf = p => padT + ((maxP - p) / (maxP - minP)) * priceH;
+  const step = plotW / candles.length;
+  const bw = Math.max(2, Math.min(10, step * 0.66));
+
+  // Grid
+  ctx.strokeStyle = "rgba(29,56,44,0.45)";
+  ctx.fillStyle = "#7fa092";
+  ctx.font = "10px monospace";
+  for (let i = 0; i <= 4; i++) {
+    const p = minP + ((maxP - minP) * i) / 4;
+    const y = yOf(p);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.fillText(fmt(p), W - padR + 5, y + 3);
+  }
+
+  // Signal boxes
+  if (state.signalOn && sig && sig.index >= offset) {
+    const sx = padL + (sig.index - offset) * step;
+    const ye = yOf(sig.entry), ysl = yOf(sig.sl), ytp = yOf(sig.tp135);
+    ctx.fillStyle = "rgba(255,82,82,0.14)";
+    ctx.fillRect(sx, Math.min(ye, ysl), W - padR - sx, Math.abs(ysl - ye));
+    ctx.fillStyle = "rgba(0,230,118,0.12)";
+    ctx.fillRect(sx, Math.min(ye, ytp), W - padR - sx, Math.abs(ytp - ye));
+
+    [[sig.tp135, "PEAK +1.35R", "#00e676"], [sig.entry, "PRIME ENTRY", "#ffb300"], [sig.sl, "1R RISK", "#ff5252"]].forEach(([p, lbl, col]) => {
+      const y = yOf(p);
+      ctx.strokeStyle = col;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(sx, y); ctx.lineTo(W - padR, y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = col;
+      ctx.fillText(`${lbl} ${fmt(p)}`, sx + 4, y - 3);
+    });
+  }
+
+  // Candles & volume
+  const volTop = padT + priceH + 8;
+  candles.forEach((c, i) => {
+    const x = padL + i * step + step / 2;
+    const bull = c.c >= c.o;
+    const col = bull ? "#00e676" : "#ff5252";
+    ctx.strokeStyle = col;
+    ctx.beginPath(); ctx.moveTo(x, yOf(c.h)); ctx.lineTo(x, yOf(c.l)); ctx.stroke();
+    ctx.fillStyle = col;
+    ctx.fillRect(x - bw / 2, Math.min(yOf(c.o), yOf(c.c)), bw, Math.max(1.5, Math.abs(yOf(c.c) - yOf(c.o))));
+    const vh = maxV > 0 ? (c.v / maxV) * volH : 0;
+    ctx.fillStyle = bull ? "rgba(0,230,118,0.35)" : "rgba(255,82,82,0.35)";
+    ctx.fillRect(x - bw / 2, volTop + (volH - vh), bw, vh);
+  });
+
+  // Live price tag
+  const lp = candles[candles.length - 1].c;
+  const ly = yOf(lp);
+  ctx.fillStyle = "#1de9b6";
+  ctx.fillRect(W - padR, ly - 8, padR - 2, 16);
+  ctx.fillStyle = "#06110d";
+  ctx.font = "bold 10px monospace";
+  ctx.fillText(fmt(lp), W - padR + 4, ly + 3);
+}
+
+// Sub-tabs
+document.querySelectorAll("#detailSubTabs .btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#detailSubTabs .btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    ["candles", "footprint", "liquidity"].forEach(s => {
+      document.getElementById("sub-" + s).classList.toggle("hidden", s !== btn.dataset.sub);
+    });
+    if (btn.dataset.sub === "candles" && state.detail) drawChart(state.detail);
+  });
+});
+
+// Timeframes
+document.querySelectorAll("#tfButtons .btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#tfButtons .btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.interval = btn.dataset.tf;
+    loadDetail();
+  });
+});
+
+window.addEventListener("resize", () => { if (state.detail) drawChart(state.detail); });
+
+loadDetail();
+loadMarkets();
+setInterval(() => {
+  if (document.getElementById("page-detail").classList.contains("active")) loadDetail();
+}, 4000);
+</script>
+</body>
+</html>
